@@ -104,7 +104,7 @@ Translate a Bell state Qiskit circuit into a QCDL program:
 .. code-block:: python
 
     >>> from qiskit import QuantumCircuit
-    >>> from dwave.gate.qcdl import print_qcdl
+    >>> from dwave.gate.utils import print_qcdl
     >>> from dwave.plugins.qiskit.qcdl.translators import circuit_to_qcdl
     ...
     >>> qc = QuantumCircuit(2, 2, name="bell")
