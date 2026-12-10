@@ -159,15 +159,16 @@ class DWaveMinimumEigensolver:
                     f"Imaginary coefficient exists in the operator: {operator!r}")
 
             qubits = z.nonzero()[0].tolist()
-            if len(qubits) == 0:
-                bqm.offset += coeff.real
-            elif len(qubits) == 1:
-                bqm.add_linear(qubits[0], -coeff.real)
-            elif len(qubits) == 2:
-                bqm.add_quadratic(*qubits, coeff.real)
-            else:
-                raise ValueError("There are more than 2 Pauli Zs in a Pauli term "
-                                 f"of the operator: {operator!r}")
+            match len(qubits):
+                case 0:
+                    bqm.offset += coeff.real
+                case 1:
+                    bqm.add_linear(qubits[0], -coeff.real)
+                case 2:
+                    bqm.add_quadratic(*qubits, coeff.real)
+                case _:
+                    raise ValueError("There are more than 2 Pauli Zs in a Pauli "
+                                     f"term of the operator: {operator!r}")
 
         return bqm.change_vartype(dimod.BINARY, inplace=True)
 
