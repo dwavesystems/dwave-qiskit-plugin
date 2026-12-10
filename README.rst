@@ -8,18 +8,78 @@ quantum resources, available via `Leap <https://cloud.dwavesys.com/>`_.
 DWaveMinimumEigensolver
 =======================
 
-The package provides an implementation of Qiskit Optimization's
+The package provides ``DWaveMinimumEigensolver``, a sampling minimum eigensolver
+that finds ground states of Ising Hamiltonians (qubit operators with at most two
+Pauli Zs in any Pauli term) on a D-Wave QPU.
+
+It can be used directly on qubit operators, including those produced by
+`qiskit-addon-opt-mapper <https://github.com/Qiskit/qiskit-addon-opt-mapper>`_,
+or via ``qiskit_optimization``'s `MinimumEigenOptimizer <https://qiskit-community.github.io/qiskit-optimization/stubs/qiskit_optimization.algorithms.MinimumEigenOptimizer.html>`_,
+as it implements Qiskit Optimization's
 `SamplingMinimumEigensolver <https://qiskit-community.github.io/qiskit-optimization/apidocs/qiskit_optimization.minimum_eigensolvers.html>`_
-interface (available as ``DWaveMinimumEigensolver``) which can be used directly on qubit operators, or via
-``qiskit_optimization``'s `MinimumEigenOptimizer <https://qiskit-community.github.io/qiskit-optimization/stubs/qiskit_optimization.algorithms.MinimumEigenOptimizer.html>`_.
+interface. Neither of these packages is required, or installed, by the plugin.
 
 
 Examples
 --------
 
+Find the ground state of an Ising Hamiltonian:
+
+.. code-block:: python
+
+    >>> from qiskit.quantum_info import SparsePauliOp
+    >>> from dwave.plugins.qiskit import DWaveMinimumEigensolver
+    ...
+    >>> operator = SparsePauliOp(['ZZ', 'IZ'], coeffs=[1, 0.5])
+    ...
+    >>> dwave_mes = DWaveMinimumEigensolver()
+    >>> result = dwave_mes.compute_minimum_eigenvalue(operator)
+    ...
+    >>> print(result.eigenvalue)
+    -1.5
+    >>> result.best_measurement['bitstring']
+    '01'
+
+Solve an ``OptimizationProblem`` mapped to an Ising Hamiltonian with
+``qiskit-addon-opt-mapper`` (install it with ``pip install qiskit-addon-opt-mapper``):
+
+.. code-block:: python
+
+    >>> from qiskit_addon_opt_mapper import OptimizationProblem
+    >>> from qiskit_addon_opt_mapper.converters import OptimizationProblemToQubo
+    >>> from qiskit_addon_opt_mapper.translators import to_ising
+    >>> from dwave.plugins.qiskit import DWaveMinimumEigensolver
+    ...
+    >>> # Construct a simple constrained problem
+    >>> problem = OptimizationProblem()
+    >>> problem.binary_var('x')
+    >>> problem.binary_var('y')
+    >>> problem.integer_var(0, 3, 'z')
+    >>> problem.minimize(linear={'x': 1, 'y': -2, 'z': -1}, quadratic={('x', 'y'): 1})
+    >>> problem.linear_constraint(linear={'x': 1, 'y': 1, 'z': 1}, sense='==', rhs=3)
+    ...
+    >>> # Map it to an Ising Hamiltonian
+    >>> converter = OptimizationProblemToQubo()
+    >>> operator, offset = to_ising(converter.convert(problem))
+    ...
+    >>> # Find the ground state on D-Wave QPU
+    >>> result = DWaveMinimumEigensolver().compute_minimum_eigenvalue(operator)
+    ...
+    >>> # Map the best sample back to problem variables (qubit 0 is the rightmost bit)
+    >>> bits = [int(bit) for bit in reversed(result.best_measurement['bitstring'])]
+    >>> converter.interpret(bits)
+    array([0., 1., 2.])
+    >>> print(result.eigenvalue + offset)
+    -4.0
+
 Solve a `QuadraticProgram <https://qiskit-community.github.io/qiskit-optimization/stubs/qiskit_optimization.QuadraticProgram.html>`_
 with `MinimumEigenOptimizer <https://qiskit-community.github.io/qiskit-optimization/stubs/qiskit_optimization.algorithms.MinimumEigenOptimizer.html>`_
-using ``DWaveMinimumEigensolver``:
+using ``DWaveMinimumEigensolver``.
+
+.. note::
+    `qiskit-optimization <https://github.com/qiskit-community/qiskit-optimization>`_
+    is no longer maintained, and it is not installed with the plugin. To run
+    this and the following examples, install it with ``pip install qiskit-optimization``.
 
 .. code-block:: python
 
@@ -165,8 +225,9 @@ Installation
 ============
 
 Compatible with Python 3.11+, `Qiskit <https://github.com/Qiskit/qiskit>`_ 2.0+,
-`qiskit-optimization <https://github.com/qiskit-community/qiskit-optimization>`_ 0.7+,
 and `Ocean <https://github.com/dwavesystems/dwave-ocean-sdk>`_'s dwave-system 1.20+.
+Optionally, ``DWaveMinimumEigensolver`` can be used with
+`qiskit-optimization <https://github.com/qiskit-community/qiskit-optimization>`_ 0.7+.
 
 .. code-block:: bash
 
