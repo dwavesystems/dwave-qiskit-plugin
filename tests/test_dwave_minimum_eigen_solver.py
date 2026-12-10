@@ -12,25 +12,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import sys
 import random
 import unittest
 import itertools
+import subprocess
 
 from parameterized import parameterized
 
-from qiskit.quantum_info import SparsePauliOp, Operator
+from qiskit.quantum_info import SparsePauliOp, Operator, Pauli
 from qiskit.result import QuasiDistribution
-from qiskit_optimization import QuadraticProgram, QiskitOptimizationError
-from qiskit_optimization.algorithms import (
-    MinimumEigenOptimizer, OptimizationResultStatus)
-from qiskit_optimization.minimum_eigensolvers import NumPyMinimumEigensolver
-from qiskit_optimization.translators import to_ising
 
 import dimod
 from dwave.system import DWaveSampler, EmbeddingComposite, DWaveCliqueSampler
 from dwave.cloud.exceptions import ConfigFileError
 
 from dwave.plugins.qiskit import DWaveMinimumEigensolver
+from dwave.plugins.qiskit.minimum_eigen_solvers import DWaveMinimumEigensolverResult
+
+# qiskit-optimization is an optional integration, not a dependency
+try:
+    from qiskit_optimization import QuadraticProgram
+    from qiskit_optimization.algorithms import (
+        MinimumEigenOptimizer, OptimizationResultStatus)
+    from qiskit_optimization.minimum_eigensolvers import NumPyMinimumEigensolver
+    from qiskit_optimization.translators import to_ising
+except ImportError:
+    qiskit_optimization_installed = False
+else:
+    qiskit_optimization_installed = True
 
 
 def create_random_qubo_qp(size=3, min_bias=-1, max_bias=1, seed=None):
@@ -59,29 +69,54 @@ class TestMinimumEigensolver(unittest.TestCase):
          ({}, {(0, 1): 1, (0, 2): 2})),
         ("Z_matrix", SparsePauliOp.from_operator(Operator([[1, 0], [0, -1]])),
          ({0: -1}, {})),
+        ("Z_pauli", Pauli('Z'), ({0: -1}, {})),
+        ("II", SparsePauliOp('II', coeffs=[3]), ({0: 0, 1: 0}, {}, 3)),
+        ("scaled", SparsePauliOp(['ZZ', 'IZ', 'ZI', 'II'], coeffs=[0.5, -2, 3, 1.5]),
+         ({0: 2, 1: -3}, {(0, 1): 0.5}, 1.5)),
+        ("unsimplified", SparsePauliOp(['Z', 'Z', 'I', 'I'], coeffs=[1, 2, 3, 4]),
+         ({0: -3}, {}, 7)),
     ])
     def test_operator_conversion(self, name, operator, ising):
         mes = DWaveMinimumEigensolver(operator)
         bqm = dimod.BQM.from_ising(*ising)
         self.assertEqual(mes.operator, operator)
+        self.assertIs(mes.bqm.vartype, dimod.BINARY)
         self.assertEqual(mes.bqm.spin, bqm)
+
+    def test_operator_conversion_energies(self):
+        """BQM energies match the operator's diagonal, with bit `x_i` of qubit
+        `i` mapped to the +1/-1 eigenstate of `Z_i` for `x_i` of 0/1."""
+
+        rng = random.Random(123)
+        n = 4
+        labels = [''.join('Z' if q in qubits else 'I' for q in reversed(range(n)))
+                  for k in range(3) for qubits in itertools.combinations(range(n), k)]
+        operator = SparsePauliOp(labels, coeffs=[rng.uniform(-1, 1) for _ in labels])
+        diagonal = operator.to_matrix().diagonal().real
+
+        bqm = DWaveMinimumEigensolver(operator).bqm
+
+        self.assertEqual(sorted(bqm.variables), list(range(n)))
+        for state in range(2 ** n):
+            sample = {q: (state >> q) & 1 for q in range(n)}
+            self.assertAlmostEqual(bqm.energy(sample), diagonal[state])
 
     @parameterized.expand([
         ("ZZZ", SparsePauliOp('ZZZ')),
         ("X", SparsePauliOp('X')),
+        ("Y", SparsePauliOp('Y')),
+        ("ZZ+XI", SparsePauliOp(['ZZ', 'XI'])),
+        ("imaginary", SparsePauliOp('Z', coeffs=[1j])),
     ])
     def test_non_ising_operator(self, name, operator):
-        with self.assertRaises(QiskitOptimizationError):
+        with self.assertRaises(ValueError):
             DWaveMinimumEigensolver(operator)
 
     def test_interface(self):
         """Expected output format and exceptions."""
 
-        # trivial qp, ground state: [1]
-        qp = QuadraticProgram()
-        qp.binary_var('x')
-        qp.minimize(linear=[-1])
-        operator, offset = to_ising(qp)
+        # ising hamiltonian for a trivial qp (minimize -x), ground state: [1]
+        operator = SparsePauliOp('Z', coeffs=[0.5])
 
         # use exact solver as sampler
         sampler = dimod.ExactSolver()
@@ -96,6 +131,7 @@ class TestMinimumEigensolver(unittest.TestCase):
 
         # manually set operator
         result = dwave_mes.compute_minimum_eigenvalue(operator=operator)
+        self.assertIsInstance(result, DWaveMinimumEigensolverResult)
         self.assertEqual(dwave_mes.operator, operator)
         self.assertEqual(result.eigenvalue, -0.5)
         self.assertIsInstance(result.eigenstate, QuasiDistribution)
@@ -182,11 +218,41 @@ class TestMinimumEigensolver(unittest.TestCase):
         self.assertEqual(result.aux_operators_evaluated['01'][0], 0)
         self.assertEqual(result.aux_operators_evaluated['10'][0], 0)
 
+    def test_qiskit_optimization_not_required(self):
+        """Solver is importable and usable when qiskit-optimization is not available."""
 
+        code = "\n".join([
+            "import sys",
+            "sys.modules['qiskit_optimization'] = None      # block import",
+            "import dimod",
+            "from qiskit.quantum_info import SparsePauliOp",
+            "from dwave.plugins.qiskit import DWaveMinimumEigensolver",
+            "mes = DWaveMinimumEigensolver(sampler=dimod.ExactSolver())",
+            "result = mes.compute_minimum_eigenvalue(SparsePauliOp('ZZ'))",
+            "assert result.eigenvalue == -1, result",
+        ])
+        subprocess.run([sys.executable, "-c", code], check=True)
+
+
+@unittest.skipUnless(qiskit_optimization_installed, "qiskit-optimization not installed")
 class TestMinimumEigenOptimizerFlow(unittest.TestCase):
     """Test MinimumEigenOptimizer interfaces correctly with
     DWaveMinimumEigensolver. An exact solver is used instead of QPU.
     """
+
+    @parameterized.expand([(size, ) for size in range(1, 5)])
+    def test_to_ising_conversion(self, size):
+        """BQM matches the QUBO that the Ising Hamiltonian was derived from."""
+
+        qp = create_random_qubo_qp(size=size, min_bias=-10, max_bias=10, seed=12345)
+        operator, offset = to_ising(qp)
+
+        bqm = DWaveMinimumEigensolver(operator).bqm
+
+        self.assertEqual(sorted(bqm.variables), list(range(size)))
+        for x in itertools.product((0, 1), repeat=size):
+            self.assertAlmostEqual(
+                bqm.energy(dict(enumerate(x))) + offset, qp.objective.evaluate(list(x)))
 
     def test_unique_solution(self):
         # ground state: [1, 1]
@@ -241,6 +307,7 @@ class TestMinimumEigenOptimizerFlow(unittest.TestCase):
         self.assertEqual(result.fval, -2.0)
 
 
+@unittest.skipUnless(qiskit_optimization_installed, "qiskit-optimization not installed")
 class TestMinimumEigenOptimizerOnDWave(unittest.TestCase):
     """Test MinimumEigenOptimizer works with DWaveMinimumEigensolver backed by
     the default D-Wave QPU.

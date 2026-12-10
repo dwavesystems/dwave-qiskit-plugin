@@ -23,7 +23,6 @@ classifiers = [
 ]
 dependencies = [
     "qiskit>=2",
-    "qiskit-optimization>=0.7",
     "dwave-system>=1.20",
     "dwave-gate>=0.5.0",
     "dwave-cloud-client>=0.14.7",
@@ -39,7 +38,6 @@ changelog = [
 ]
 dev = [
     "qiskit==2.5.2",
-    "qiskit-optimization==0.7.0",
     "dwave-system==1.35.0",
     "dwave-gate==0.5.0",
     "dwave-cloud-client==0.14.7",
@@ -50,6 +48,8 @@ test = [
     "parameterized==0.9.0",
     "codecov==2.1.13",
     "pytest==9.1.1",
+    # optional integration, not a package dependency
+    "qiskit-optimization==0.7.0",
 ]
 
 [tool.pytest.ini_options]

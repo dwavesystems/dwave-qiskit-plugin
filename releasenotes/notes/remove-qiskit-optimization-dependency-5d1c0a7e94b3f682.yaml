@@ -1,0 +1,38 @@
+---
+features:
+  - |
+    ``DWaveMinimumEigensolver`` is now usable without ``qiskit-optimization``.
+    Ising Hamiltonians given as ``qiskit.quantum_info.SparsePauliOp`` are
+    converted to binary quadratic models natively, so the solver can be used
+    directly on qubit operators, including those produced by
+    ``qiskit-addon-opt-mapper``, the successor to ``qiskit-optimization``.
+  - |
+    Add ``DWaveMinimumEigensolverResult``, the result type returned by
+    ``DWaveMinimumEigensolver.compute_minimum_eigenvalue()``.
+upgrade:
+  - |
+    ``qiskit-optimization``, which is no longer maintained, is not a dependency
+    anymore. ``DWaveMinimumEigensolver`` still works as a minimum eigensolver
+    for ``qiskit_optimization.algorithms.MinimumEigenOptimizer``, but
+    ``qiskit-optimization`` now has to be installed separately. See
+    `#16 <https://github.com/dwavesystems/dwave-qiskit-plugin/issues/16>`_.
+  - |
+    ``DWaveMinimumEigensolver`` no longer subclasses
+    ``qiskit_optimization.minimum_eigensolvers.SamplingMinimumEigensolver``;
+    it implements the same interface. Likewise,
+    ``DWaveMinimumEigensolver.compute_minimum_eigenvalue()`` now returns
+    ``DWaveMinimumEigensolverResult``, with the same attributes
+    (``eigenvalue``, ``eigenstate``, ``best_measurement``,
+    ``aux_operators_evaluated`` and ``sampleset``), instead of a
+    ``SamplingMinimumEigensolverResult`` instance.
+  - |
+    ``DWaveMinimumEigensolver`` now raises ``ValueError`` instead of
+    ``QiskitOptimizationError`` for operators that are not Ising Hamiltonians
+    (operators with Pauli Xs or Ys, with more than two Pauli Zs in a Pauli
+    term, or with imaginary coefficients).
+fixes:
+  - |
+    Coefficients of repeated Pauli terms in an operator that is not simplified
+    are now summed up when ``DWaveMinimumEigensolver`` converts the operator to
+    a binary quadratic model. Previously, only the last of the repeated terms
+    was used.

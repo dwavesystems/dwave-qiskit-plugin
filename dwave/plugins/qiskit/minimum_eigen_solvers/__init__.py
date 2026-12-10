@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .dwave_minimum_eigen_solver import DWaveMinimumEigensolver
+from .dwave_minimum_eigen_solver import (
+    DWaveMinimumEigensolver, DWaveMinimumEigensolverResult)
 
 __all__ = [
     'DWaveMinimumEigensolver',
+    'DWaveMinimumEigensolverResult',
 ]
