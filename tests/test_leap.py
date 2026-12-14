@@ -293,7 +293,7 @@ def _get_default_solver_options():
 
 def _get_default_options():
     return _get_default_solver_options() | {
-        "label": None, "pack_qcdls": True, "qcdl_pack_target": 0.4,
+        "label": None, "pack_qcdls": False, "qcdl_pack_target": 0.4,
         "yield_handling": YieldHandling.only_post_selected_counts,
     }
 
@@ -360,11 +360,20 @@ def test_run_passes_time_limit_and_label(monkeypatch):
     assert calls[0]["label"] == "my-label"
 
 
-def test_run_packs_circuits_by_default(monkeypatch):
+def test_run_does_not_pack_circuits_by_default(monkeypatch):
+    backend = QCDLSimulatorBackend(make_solver())
+    calls = patch_sample_qcdl(monkeypatch, backend.solver, [StubFuture(), StubFuture()])
+
+    backend.run([bell_circuit("bell1"), bell_circuit("bell2")])
+
+    assert len(calls) == 2  # one QCDL per circuit
+
+
+def test_run_with_packing(monkeypatch):
     backend = QCDLSimulatorBackend(make_solver())
     calls = patch_sample_qcdl(monkeypatch, backend.solver, [StubFuture()])
 
-    backend.run([bell_circuit("bell1"), bell_circuit("bell2")])
+    backend.run([bell_circuit("bell1"), bell_circuit("bell2")], pack_qcdls=True)
 
     assert len(calls) == 1  # both circuits packed into one QCDL
 
@@ -462,7 +471,9 @@ def test_result_circuits_packed_in_one_qcdl(monkeypatch):
                              "3": (1, ["1", "1", "1", "1"])}, num_qubits=2)
     calls = patch_sample_qcdl(monkeypatch, backend.solver, [done_future(answer)])
 
-    result = backend.run([bell_circuit("bell1"), bell_circuit("bell2")]).result()
+    result = backend.run(
+        [bell_circuit("bell1"), bell_circuit("bell2")], pack_qcdls=True
+    ).result()
 
     assert len(calls) == 1
     assert [res.header["name"] for res in result.results] == ["bell1", "bell2"]
@@ -484,7 +495,7 @@ def test_result_header_carries_circuit_metadata(monkeypatch):
     bell1.metadata = {"xval": 0.1, "composite_index": [0]}
     bell2 = bell_circuit("bell2")   # no metadata set
 
-    result = backend.run([bell1, bell2]).result()
+    result = backend.run([bell1, bell2], pack_qcdls=True).result()
 
     header = result.results[0].header
     assert header["name"] == "bell1"

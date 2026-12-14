@@ -217,9 +217,9 @@ Run a Bell state circuit on a Leap QCDL solver:
     >>> counts                                      # doctest: +SKIP
     {'00': 512, '11': 488}
 
-``run()`` also accepts a list of circuits; by default they are packed into as
-few QCDL programs as estimated to fit (disable with ``pack_qcdls=False``
-to submit one QCDL program per circuit).
+``run()`` also accepts a list of circuits; by default one QCDL program is
+submitted per circuit (enable packing with ``pack_qcdls=True`` to pack the
+circuits into as few QCDL programs as estimated to fit).
 
 Installation
 ============
