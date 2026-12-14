@@ -487,7 +487,7 @@ def concatenate_circuits_to_qcdl(
 def circuits_to_qcdls(
     circuits: list[QuantumCircuit],
     job_id: str = "job",
-    pack_qcdls: bool = True,
+    pack_qcdls: bool = False,
     qcdl_pack_target: numbers.Real = 0.4,
 ) -> Iterator[QCDLWithMetadata]:
     """Convert a list of :class:`QuantumCircuit` into a list of :class:`QCDLWithMetadata`.
@@ -502,8 +502,10 @@ def circuits_to_qcdls(
     Args:
         circuits: The Qiskit :class:`QuantumCircuit` instances.
         job_id: The Qiskit Job ID, used in naming the QCDLs. Defaults to "job".
-        pack_qcdls: Whether to pack the QCDLs.
-        qcdl_pack_target: How full to pack the QCDLs. Defaults to 0.4.
+        pack_qcdls: Whether to pack the QCDLs. Defaults to False, in which
+            case each circuit is converted to its own QCDL.
+        qcdl_pack_target: How full to pack the QCDLs, when ``pack_qcdls`` is
+            set. Defaults to 0.4.
 
     Yields:
         The QCDL instances.

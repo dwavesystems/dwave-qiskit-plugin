@@ -252,7 +252,8 @@ def test_no_measurements_rejected_regardless_of_packing(qcdl_pack_target):
     with pytest.raises(ValueError, match="no measurements"):
         list(
             circuits_to_qcdls(
-                [qc_ok, qc_no_measure], qcdl_pack_target=qcdl_pack_target
+                [qc_ok, qc_no_measure], pack_qcdls=True,
+                qcdl_pack_target=qcdl_pack_target
             )
         )
 
@@ -262,7 +263,7 @@ def test_circuits_to_qcdls_with_empty_first_circuit():
     grouping with an opaque max() error; it should surface the normal
     validation error instead."""
     with pytest.raises(ValueError, match="no active qubits"):
-        list(circuits_to_qcdls([QuantumCircuit(1, 1)]))
+        list(circuits_to_qcdls([QuantumCircuit(1, 1)], pack_qcdls=True))
 
 
 def _check_circuit_concatenation(circuits: list[QuantumCircuit]) -> None:
@@ -454,13 +455,19 @@ def test_circuit_to_procedure():
     assert "my_proc" in qcdl_str
 
 
-def test_circuits_to_qcdls_without_packing():
+@pytest.mark.parametrize("pack_options", [
+    {},     # packing is disabled by default
+    {"pack_qcdls": False},
+    {"pack_qcdls": False, "qcdl_pack_target": 1000},
+    {"pack_qcdls": True, "qcdl_pack_target": False},
+])
+def test_circuits_to_qcdls_without_packing(pack_options):
     """With packing disabled, each circuit gets its own QCDL."""
     circuits = [QuantumCircuit(1, 1, name=f"circ{i}") for i in range(2)]
     for qc in circuits:
         qc.measure(0, 0)
 
-    results = list(circuits_to_qcdls(circuits, job_id="job", qcdl_pack_target=False))
+    results = list(circuits_to_qcdls(circuits, job_id="job", **pack_options))
 
     assert len(results) == len(circuits)
     for idx, (qwm, qc) in enumerate(zip(results, circuits)):
@@ -474,7 +481,9 @@ def test_circuits_to_qcdls_with_packing():
     for qc in circuits:
         qc.measure(0, 0)
 
-    results = list(circuits_to_qcdls(circuits, job_id="job", qcdl_pack_target=1000))
+    results = list(
+        circuits_to_qcdls(circuits, job_id="job", pack_qcdls=True, qcdl_pack_target=1000)
+    )
 
     assert len(results) == 1
     assert results[0].qcdl is not None

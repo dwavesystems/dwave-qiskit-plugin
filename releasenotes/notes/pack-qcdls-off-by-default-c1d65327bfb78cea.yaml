@@ -1,0 +1,10 @@
+---
+upgrade:
+  - |
+    Packing of multiple circuits into a single QCDL program is now disabled by
+    default: the ``pack_qcdls`` option of ``QCDLSimulatorBackend``, and the
+    ``pack_qcdls`` argument of ``circuits_to_qcdls``, now default to ``False``.
+
+    To restore the previous behavior, enable packing explicitly, either per
+    run, with ``backend.run(circuits, pack_qcdls=True)``, or for all runs on a
+    backend, with ``backend.set_options(pack_qcdls=True)``.

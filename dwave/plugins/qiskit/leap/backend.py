@@ -136,7 +136,7 @@ class QCDLSimulatorBackend(BackendV2):
             time_limit=1,
             transpile=True,
             label=None,
-            pack_qcdls=True,
+            pack_qcdls=False,
             qcdl_pack_target=0.4,
             yield_handling=YieldHandling.only_post_selected_counts,
         )
